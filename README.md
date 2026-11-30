@@ -1,4 +1,4 @@
-# 方块启动器 CubeLauncher
+﻿# 方块启动器 CubeLauncher
 
 一个仿 **Plain Craft Launcher 2 (PCL2)** 界面风格的 Minecraft **Java 版**启动器，纯 C# / .NET Framework 4.8 编写，**无第三方依赖、无 SDK 依赖**，编译产物就是单个 `CubeLauncher.exe`。作者：**杯子狗**。
 
@@ -65,7 +65,7 @@
 - **可以中途取消安装**：点某行的「安装」后，顶部筛选条右侧出现「✕ 取消」按钮，点了就把下载服务的取消标志置位，正在进行的线程会自然停下，界面立刻收回「正在取消…」；取消后**不弹「安装失败」**，只把这条半成品清理掉——**只删「该版本目录里一个 jar 都没有」的版本目录**，已经下载好的文件不动（重装会命中断点跳过）
 
 ### 设置页
-- **微软账户（正版登录）**：设备码授权流程，登录后 `auth_access_token` / `auth_uuid` 用正版令牌，`userType=msa`
+- **账户登录**：微软正版（设备码授权，`userType=msa`）或外置登录（authlib-injector / Yggdrasil，`userType=mojang`）；两者互斥，登录一个会清掉另一个，未登录时走离线账户
 - 游戏目录（浏览 / 直接打开）
 - 玩家名称（离线登录；默认留空，输入框里有浅色提示，未填写时点「启动游戏」会提示先去设置页填昵称；UUID 由 `MD5("OfflinePlayer:<name>")` 按 v3 规则生成）
 - Java 运行时：自动探测 + 手动指定；探测来源包括
@@ -221,6 +221,18 @@
 
 > 注：设备码申请（`login.live.com/oauth20_connect.srf`）在本机实测可拿到可用 `user_code`；XBL / XSTS / Minecraft 三步必须由真实账户在浏览器里授权后才能走通，这部分请以你实际登录一次的结果为准。
 
+## 外置登录（authlib-injector）
+
+设置页「账户」分区 → 点「外置登录」，填写皮肤站的认证服务器地址、账号和密码。
+
+1. 启动器向 `认证服务器/authserver/authenticate` 提交 Yggdrasil 登录请求，拿到 `accessToken` / `clientToken` / 角色 UUID 与昵称
+2. 首次启动时自动从 `authlib-injector.yushi.moe` 下载最新的 `authlib-injector.jar`（SHA-256 校验，失败回退 BMCLAPI 镜像），保存到启动器数据目录
+3. 启动游戏时把 `-javaagent:...authlib-injector.jar=认证服务器` 加到 JVM 参数里，令牌、UUID、昵称分别写入 `--accessToken` / `--uuid` / `--username`，`--userType mojang`
+4. 启动前会调用 `/authserver/validate`；令牌失效自动走 `/authserver/refresh`，刷新失败才提示重新登录
+5. 令牌只保存在本机 `settings.json`；导出配置会清空 `authlibAccessToken` / `authlibClientToken`，导入配置会保留本机外置账号
+
+要点：外置登录只负责认证和注入器，皮肤/披风由对应皮肤站与 authlib-injector 在游戏内接管；没有账号时请先到皮肤站注册并创建 Minecraft 角色。
+
 ## 命令行模式
 
 `build\selftest.exe` 同时是可用的命令行工具与自检程序：
@@ -350,12 +362,12 @@ installer/
 
 ## 已知边界（当前版本未实现）
 
-- 只做**离线登录 + 微软正版登录**；Authlib-Injector 外置登录未接入
+- 外置登录已接入 authlib-injector；本轮只用本地模拟 Yggdrasil 服务验证了认证/刷新/校验，真实皮肤站账号还需你用自己的账号实测一次
 - 没有内置 Java 自动下载（依赖本机已有 Java 或 `.minecraft\runtime`）
 - 内容页只接 Modrinth（未接 CurseForge）；整合包只支持 `.mrpack`（CurseForge 的 `.zip` 整合包不支持）
 - 只有本启动器装的文件能查到来源与更新；从别处拖进 `mods` 的 jar 在已装视图里标「外部文件」，不能查更新、不能一键升级（可以删除、禁用）
 - 前置依赖只装 `required` 里、且能在当前游戏版本 + 加载器下找到文件的那些；`optional` / 版本号被钉死的前置不自动处理
-- 没有自动更新、皮肤
+- 皮肤只支持正版皮肤/披风预览，不能上传换肤；外置登录的皮肤由皮肤站和 authlib-injector 在游戏内处理
 - 联机大厅以「本机当房主 + 同网广播」为主：跨公网需要自己做端口映射或内网穿透；房间固定是 1.8.9 离线模式（其他版本还没有对应服务端管理）；服务端首次下载需要能访问 Mojang 官方下载地址
 - 头像解码依赖系统的 WebP 支持（Windows 10 1809+ / Windows 11 自带 WIC 解码器）；若系统缺这个解码器，头像会退回字母色块，功能不受影响
 - 界面按自适应密度布局：1080p 为 1.00 倍，1440p 为 1.20，4K 为 1.75；系统 DPI 缩放仍由 Windows 处理，多屏不同 DPI 跨屏拖动尚未做 PerMonitorV2 逐屏重排
